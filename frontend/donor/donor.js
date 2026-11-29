@@ -1,4 +1,4 @@
-const $=s=>document.querySelector(s);let role="donor",saved=new Set([1]),msg="";
+const $=s=>document.querySelector(s);let role="public",saved=new Set(),msg="";try{saved=new Set(JSON.parse(localStorage.getItem("gawab.saved")||"[]"))}catch{}
 const CATS=[["Food","🍲",128],["Drinks","💧",46],["Baby items","♡",72],["Clothes","👕",164],["Education","📚",58],["Medicine","➕",39],["Furniture","🛋",21],["Other","✦",12]];
 const IC=p=>`<svg viewBox="0 0 48 48" width="40" height="40" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
 const HC=[["Food","Food",IC('<path d="M6 22h36c0 9-8 16-18 16S6 31 6 22z"/><path d="M16 42h16"/><path d="M18 15c0-3 3-3 3-7M27 15c0-3 3-3 3-7"/>')],["Drinks","Drinks",IC('<path d="M13 16h22l-3 24H16z"/><path d="M11 16h26"/><path d="M26 16l4-9h6"/>')],["Clothes","Clothes",IC('<path d="M17 8L6 14l4 9 6-3v21h16V20l6 3 4-9-11-6c-1 3-4 5-7 5s-6-2-7-5z"/>')],["Medicine","Medicine",IC('<rect x="14" y="6" width="20" height="8" rx="2"/><path d="M16 14h16v26a3 3 0 0 1-3 3H19a3 3 0 0 1-3-3z"/><path d="M24 22v10M19 27h10"/>')],["Electronics","Electronics",IC('<rect x="10" y="10" width="28" height="19" rx="2"/><path d="M5 38h38l-3-5H8z"/>')],["Furniture","Furniture",IC('<path d="M10 22v-6a4 4 0 0 1 4-4h20a4 4 0 0 1 4 4v6"/><path d="M6 26a4 4 0 0 1 8 0v4h20v-4a4 4 0 0 1 8 0v10H6z"/><path d="M12 36v4M36 36v4"/>')],["Others","Other",IC('<rect x="8" y="22" width="32" height="18" rx="2"/><path d="M6 15h36v7H6zM24 15v25"/><path d="M24 15c-4-8-12-6-10-2s10 2 10 2zM24 15c4-8 12-6 10-2s-10 2-10 2z"/>')]];
@@ -31,14 +31,14 @@ const WHO={donor:["AM","Amira"],charity:["NT","Nourish"],admin:["AD","Admin"]};
 
 function toast(m){const t=document.createElement("div");t.className="toast";t.setAttribute("role","status");t.textContent=String(m).replace(/&lt;/g,"<").replace(/&gt;/g,">").replace(/&quot;/g,'"').replace(/&#39;/g,"'").replace(/&amp;/g,"&");t.style.bottom="calc("+(70+document.querySelectorAll(".toast").length*52)+"px + env(safe-area-inset-bottom,0px))";document.body.append(t);setTimeout(()=>t.remove(),2400)}
 const nlr=()=>{const e=$("#nl").value.trim();if(!/^\S+@\S+\.\S+$/.test(e)){toast("Enter a valid email address");return}$("#nl").value="";toast("Thanks for subscribing")};
-function setRole(r){if(r=="public"){document.querySelectorAll(".toast").forEach(x=>x.remove());toast("Not linked yet – this page isn't connected to the other page");return}role=r;const h=r=="admin"?"admin":"home";if(location.hash=="#"+h)route();else go(h)}
+function setRole(r){if(r=="public"){GawabApi.logout();role="public";const h="home";if(location.hash=="#"+h)route();else go(h);return}role=r;const h=r=="admin"?"admin":"home";if(location.hash=="#"+h)route();else go(h)}
 const go=h=>{location.hash=h};const act=(r,k)=>r==k||(k=="campaigns"&&/^cmp-/.test(r))||(k=="charities"&&/^chr-/.test(r))||(k=="volunteer"&&/^vsign-/.test(r));const VS=new Set();function svv(id,b){VS.has(id)?VS.delete(id):VS.add(id);b.textContent=VS.has(id)?"♥":"♡"}function pick(a,b){amt=a;$("#ca").value="";document.querySelectorAll(".amts .btn").forEach(x=>x.classList.toggle("alt",x!==b))}function cv(i){const x=VOLS.splice(i,1)[0];if(x.st=="Accepted"){const o=VO.find(z=>z.id==x.oid);if(o&&o.have>0)o.have--}toast("Volunteer offer cancelled");route()}
 const tg=s=>`<span class="tg ${/Accepted|Completed|Active|Approved/.test(s)?'ok':/Pending|Claimed|Available|Draft/.test(s)?'wait':/Rejected/.test(s)?'bad':''}">${s}</span>`;
 const tbl=(h,r)=>`<div class="card scroll"><table><tr>${h.map(x=>`<th scope="col">${x}</th>`).join("")}</tr>${r.map(x=>`<tr>${x.map(y=>`<td>${y}</td>`).join("")}</tr>`).join("")}</table></div>`;
 const pg=(t,s,b)=>`<div class="w sec"><div class="eye">${s}</div><h2>${t}</h2><br>${b}</div>`;
 const CCARD=c=>{const p=Math.min(100,Math.round(c.r/c.g*100));return`<div class="card cc"><div class="cover" style="--c1:${c.x[0]};--c2:${c.x[1]}"><span class="tagp">${c.c}</span>${role=="donor"?`<button class="heart" aria-label="Save" onclick="sv(${c.id},this)">${saved.has(c.id)?'♥':'♡'}</button>`:""}</div><div class="b"><p class="mute" style="margin:0"><b>by ${CH[c.by].n}</b></p><h3>${c.t}</h3><p class="mute" style="margin:0">${c.ds||"Small acts of care can change the shape of an entire tomorrow."}</p><div class="bar"><i style="width:${p}%"></i></div><div class="row" style="justify-content:space-between"><span><b>${E(c.r)}</b> <span class="mute">raised</span></span><span class="mute">${p}%</span></div><div class="row" style="justify-content:space-between"><span class="mute">${c.d}</span><a href="#cmp-${c.id}"><b>View campaign →</b></a></div></div></div>`};
 const HCARD=h=>`<div class="card"><div class="ini">${h.i}</div><span class="ver">✓ Verified charity</span><h3 style="margin-top:10px">${h.n}</h3><div class="eye" style="margin:0 0 6px">${h.t}</div><p class="mute">${h.d}</p><div class="row" style="justify-content:space-between;border-top:1px solid var(--line);padding-top:10px"><span class="mute">📍 ${h.l}</span><a href="#chr-${CH.indexOf(h)}"><b>View profile →</b></a></div></div>`;
-function sv(id,b){saved.has(id)?saved.delete(id):saved.add(id);if(b)b.textContent=saved.has(id)?"♥":"♡"}
+function sv(id,b){saved.has(id)?saved.delete(id):saved.add(id);localStorage.setItem("gawab.saved",JSON.stringify([...saved]));if(b)b.textContent=saved.has(id)?"♥":"♡"}
 const gate=(need,b)=>(role==need)?b:role=="public"?R.login():`<div class="w sec"><div class="empty">This page is for ${need} accounts.</div></div>`;
 const R={
 home:()=>`<div class="hero"><div class="w t" style="max-width:none;margin-left:max(24px,calc((100vw - 1180px)/2))"><div class="hk">A kinder world, delivered together</div><h1>Give today.<br><em>Hope tomorrow.</em></h1><p class="lead">Turn what you have into what someone needs. Support trusted charities, share useful items, and make generosity feel beautifully simple.</p><div class="row hbtn">${role=='charity'?'<a class="btn" href="#create">Create campaign</a><a class="btn alt" href="#announce">Post announcement</a>':'<a class="btn" href="#campaigns">Donate now <span aria-hidden="true">→</span></a><a class="btn alt" href="#home" onclick="document.getElementById(\'how\').scrollIntoView({behavior:\'smooth\'});return false">How Gawab works</a>'}</div>${role=='charity'?'':'<div class="hproof"><div class="hav"><span>A</span><span>M</span><span>R</span></div><div><b>12,000+ acts of kindness</b><small>shared by our growing community</small></div></div>'}</div><div class="p"><div class="arch"><svg viewBox="0 0 32 24" fill="none"><rect x="1" y="2" width="30" height="20" rx="3" fill="#f6f1e4"/><path d="M2 4l14 11L30 4" stroke="#173d31" stroke-width="1.6"/><path d="M16 17c-3-2.2-4.2-3.5-4.2-5a2.2 2.2 0 014.2-.9 2.2 2.2 0 014.2.9c0 1.5-1.2 2.8-4.2 5z" fill="#b5646a"/></svg></div><div class="note"><span class="nh"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="#fff" stroke-width="1.8" stroke-linejoin="round"><path d="M12 20.5s-7.5-4.6-7.5-10.2A4.3 4.3 0 0 1 12 7.6a4.3 4.3 0 0 1 7.5 2.7c0 5.6-7.5 10.2-7.5 10.2z"/></svg></span><small>A NOTE FROM SALMA</small>“You reminded us that we are not alone.”</div></div></div>
@@ -163,10 +163,226 @@ function nall(){(NOT[role]||[]).forEach(x=>x.rd=1);nup()}
 function nopen(id){const x=(NOT[role]||[]).find(z=>z.id==id);if(!x)return;x.rd=1;NPO=false;nup();if(x.h)go(x.h)}
 document.body.insertAdjacentHTML("beforeend",'<div id="np" role="dialog" aria-label="Notifications" hidden></div>');
 addEventListener("click",e=>{if(NPO&&!e.composedPath().some(n=>n.id=="np"||(n.classList&&n.classList.contains("bell")))){NPO=false;nup()}});addEventListener("keydown",e=>{if(e.key=="Escape"&&NPO){NPO=false;nup()}});
-const BLK=/^(campaigns|charities|announcements|my-donations|saved|cmp-\d+|chr-\d+)$/;
+const BLK=/^$/;
 let LH;function route(){NPO=false;const r=(location.hash||"#home").slice(1);if(BLK.test(r)){document.querySelectorAll(".toast").forEach(x=>x.remove());toast("Not linked yet – this page isn't connected to the other page");location.hash=LH||"#home";return}if(location.hash!==LH){LS=null;SS=SPRE?SR:null;SPRE=0}if(role=="admin"&&r=="home"){go("admin");return}const n=NAVS[role];const w=WHO[role];
  $("#hd").classList.toggle("wide",n.length>6);
  $("#hd").innerHTML=`<a class="logo" href="#${role=='admin'?'admin':'home'}">${MK("var(--g)","var(--cream)",5.5)}<div><b>Gawab</b><small>GIVE WHAT MATTERS</small></div></a><nav>${n.map(x=>`<a href="#${x[0]}" class="${act(r,x[0])?'on':''}">${x[1]}</a>`).join("")}</nav><div class="acct">${w&&role!="admin"?`<button class="bell" onclick="nt()" aria-haspopup="dialog" aria-expanded="false" aria-label="Notifications">${BELL}<span class="bd" id="bb"></span></button>`:""}${w?`<span><span class="av">${w[0]}</span>${w[1]}</span><a href="#home" onclick="setRole('public');return false">Log out</a>`:'<a href="#login" onclick="LS=null;if(location.hash==&quot;#login&quot;){route();return false}">Log in</a><a class="btn sm" href="#signup" onclick="SS=null;if(location.hash==&quot;#signup&quot;){route();return false}">Join Gawab</a>'}</div>`;
  let m,h;if(m=r.match(/^svc-(.+)$/))h=SVC[m[1]]?svcPage(m[1]):R["find-services"]();else if(m=r.match(/^give-(.+)$/))h=givePage(m[1]);else if(m=r.match(/^vsign-(\d+)$/))h=dg(()=>vsignPage(+m[1]));else if(m=r.match(/^cmp-(\d+)$/))h=(amt=500,cmpPage(m[1]));else if(m=r.match(/^chr-(\d+)$/))h=chrPage(+m[1]);else h=(R[r]||R.home)();$("#app").innerHTML=h;nup();if(location.hash!==LH){LH=location.hash;scrollTo(0,0);const t=$("#app h1,#app h2");if(t){t.tabIndex=-1;t.focus({preventScroll:true})}}}
 $("#fl").outerHTML=MK("#f1ead6","var(--g2)",5.5);
-addEventListener("hashchange",route);route();
+let apiUser=null,donorPayments=[],charityPayments=[],adminUsers=[],adminPosts=[],adminStats={};
+let photoPath=null,photoUpload=Promise.resolve(),photoGeneration=0;
+const api=window.GawabApi;
+const apiError=e=>toast(e&&e.message?e.message:"The API request failed");
+const byCharityId=id=>{
+ let i=CH.findIndex(h=>h.id===id);
+ if(i<0){i=CH.length;CH.push({id:id,n:"Charity #"+id,i:String(id).slice(0,2),t:"Charity",d:"",l:""});CHX.push({reg:"Not provided",f:"",m:"",b:"",s:[]})}
+ return i;
+};
+const apiDate=d=>d?new Date(d).toLocaleDateString("en-GB",{day:"2-digit",month:"short",year:"numeric"}):"";
+const campaignView=c=>({id:c.id,t:esc(c.title),by:byCharityId(c.charity_id),c:esc(c.category||"Other"),r:Number(c.raised||0),g:Number(c.goal||0),d:c.deadline?Math.max(0,Math.ceil((new Date(c.deadline)-new Date())/864e5))+" days left":"",ds:esc(c.description||""),x:CCOL[c.category]||CCOL.Community,status:c.status});
+const postView=p=>{
+ const d=p.details||{},fields=d.fields||{};
+ const description=Object.entries(fields).map(([k,value])=>esc(k)+": "+esc(value)).concat(d.description?[esc(d.description)]:[]).join(" · ");
+ return{id:p.id,t:esc(p.title),c:esc(p.category),s:p.status,img:api.imageUrl(p.photo_path),d:description,loc:esc(p.location||""),donor_id:p.donor_id};
+};
+const opportunityView=o=>({id:o.id,t:esc(o.title||"Volunteer opportunity"),by:byCharityId(o.charity_id),c:esc(o.category||"Community"),ds:esc(o.description||""),need:o.needed||1,have:0,when:esc(o.when_text||""),loc:esc(o.location||""),x:CCOL[o.category]||CCOL.Community});
+const clearApiData=()=>{
+ CH.splice(0);CP.splice(0);POSTS.splice(0);AVAIL.splice(0);CLAIMS.splice(0);MYC.splice(0);VO.splice(0);VOLS.splice(0);ANN.splice(0);AP.splice(0);
+ donorPayments=[];charityPayments=[];adminUsers=[];adminPosts=[];adminStats={};
+ CATS.forEach(c=>c[2]=0);
+};
+async function refreshBackendData(){
+ const [campaigns,charities,announcements,opportunities]=await Promise.all([
+  api.get("/campaigns"),api.get("/charities"),api.get("/announcements"),api.get("/opportunities")
+ ]);
+ clearApiData();
+ CH.push(...charities.map(h=>({id:h.id,n:esc(h.name),i:h.name.split(/\s+/).slice(0,2).map(x=>x[0]).join("").toUpperCase(),t:"Verified charity",d:"",l:""})));
+ CHX.splice(0,CHX.length,...CH.map(()=>({reg:"Not provided",f:"",m:"",b:"",s:[]})));
+ if(role==="charity"&&apiUser&&!CH.some(h=>h.id===apiUser.id)){
+  CH.unshift({id:apiUser.id,n:esc(apiUser.name),i:apiUser.name.split(/\s+/).slice(0,2).map(x=>x[0]).join("").toUpperCase(),t:"Charity",d:"",l:""});
+  CHX.unshift({reg:"Not provided",f:"",m:"",b:"",s:[]});
+ }else if(role==="charity"&&apiUser){
+  const ownIndex=CH.findIndex(h=>h.id===apiUser.id);
+  if(ownIndex>0){CH.unshift(CH.splice(ownIndex,1)[0]);CHX.unshift(CHX.splice(ownIndex,1)[0])}
+ }
+ CP.push(...campaigns.map(campaignView));
+ ANN.push(...announcements.map(a=>({id:a.id,by:byCharityId(a.charity_id),t:esc(a.title||"Announcement"),m:esc(a.message||""),ev:a.event_date,loc:esc(a.location||""),cid:a.campaign_id||0,need:esc(a.needs||""),d:apiDate(a.created_at)})));
+ VO.push(...opportunities.map(opportunityView));
+
+ if(role==="donor"){
+  const [posts,payments,applications,notifications]=await Promise.all([
+   api.get("/donation-posts/mine"),api.get("/donor/money-donations"),api.get("/volunteer-applications/mine"),api.get("/notifications")
+  ]);
+  POSTS.push(...posts.map(postView));donorPayments=payments;
+  VOLS.push(...applications.map(a=>({id:a.id,oid:a.opportunity_id||0,t:VO.find(o=>o.id===a.opportunity_id)?.t||esc(a.note||"Volunteer offer"),dt:apiDate(a.date),h:esc(a.hours||""),l:esc(a.area||""),n:esc(a.note||""),st:a.status})));
+  NOT.donor=notifications.map(n=>({id:n.id,t:esc(n.title||""),m:esc(n.message||""),w:apiDate(n.created_at),h:n.link||"",rd:n.is_read}));
+ }else if(role==="charity"){
+  const [posts,claims,myCampaigns,myOpportunities,applications,payments,notifications]=await Promise.all([
+   api.get("/donation-posts/available"),api.get("/claims/mine"),api.get("/charity/campaigns"),api.get("/charity/opportunities"),api.get("/charity/volunteer-applications"),api.get("/charity/money-donations"),api.get("/notifications")
+  ]);
+  AVAIL.push(...posts.map(postView));
+  CLAIMS.push(...claims.map(c=>({id:c.id,post_id:c.post_id,t:"Donation post #"+c.post_id,s:c.status})));
+  MYC.push(...myCampaigns.map(c=>({o:campaignView(c),st:c.status})));
+  CP.splice(0,CP.length,...myCampaigns.filter(c=>c.status==="Active").map(campaignView));
+  VO.splice(0,VO.length,...myOpportunities.map(opportunityView));
+  VOLS.push(...applications.map(a=>({id:a.id,oid:a.opportunity_id||0,t:VO.find(o=>o.id===a.opportunity_id)?.t||"Volunteer application",dt:apiDate(a.date),h:esc(a.hours||""),l:esc(a.area||""),n:esc(a.note||""),st:a.status})));
+  charityPayments=payments;
+  NOT.charity=notifications.map(n=>({id:n.id,t:esc(n.title||""),m:esc(n.message||""),w:apiDate(n.created_at),h:n.link||"",rd:n.is_read}));
+ }else if(role==="admin"){
+  const [users,posts,allCharities,allCampaigns,approvals,stats,payments]=await Promise.all([
+   api.get("/admin/users"),api.get("/admin/donation-posts"),api.get("/admin/charities"),api.get("/admin/campaigns"),api.get("/admin/approvals"),api.get("/admin/stats"),api.get("/admin/money-donations")
+  ]);
+  adminUsers=users;adminPosts=posts.map(postView);CH.splice(0,CH.length,...allCharities.map(h=>({id:h.id,n:esc(h.name),i:h.name.split(/\s+/).slice(0,2).map(x=>x[0]).join("").toUpperCase(),t:"Charity",d:"",l:"",verified:h.is_verified})));
+  const reviewedCampaigns=allCampaigns.map(campaignView);
+  MYC.push(...reviewedCampaigns.map(o=>({o,st:o.status})));charityPayments=payments;adminStats=stats;
+  AP.push(...approvals.charities.map(h=>[esc(h.name),"Charity verification",{kind:"charity",id:h.id}]),...approvals.campaigns.map(c=>[esc(c.title),"Campaign",{kind:"campaign",id:c.id}]));
+ }
+}
+const backendPageData=()=>{
+ R.charities=()=>pg("Verified charities","Charities",CH.length?`<div class="grid">${CH.map(HCARD).join("")}</div>`:'<div class="empty">No verified charities yet.</div>');
+ R.announcements=()=>pg("Announcements","From our charities",ANN.length?`<div class="grid">${ANN.map(ACARD).join("")}</div>`:'<div class="empty">No announcements yet.</div>');
+ R["my-posts"]=()=>gate("donor",pg("My donation posts","Donor",`<p><a class="btn" href="#new-post">Create a donation post →</a></p>${POSTS.length?tbl(["Photo","Item","Category","Status",""],POSTS.map(p=>[thumb(p.img),p.t+(p.d?'<br><span class="mute">'+p.d+'</span>':''),p.c,tg(p.s),p.s==="Claimed"?`<button class="btn sm" onclick="acceptPost(${p.id})">Accept claim</button>`:p.s==="Available"||p.s==="Draft"?`<button class="btn sm alt" onclick="deletePost(${p.id})">Delete</button>`:""])):'<div class="empty">No posts yet.</div>'}`));
+ R.services=()=>gate("charity",pg("Request volunteers","Charity",`<form id="of" class="card" style="max-width:640px" onsubmit="event.preventDefault()"><h3>Post an opportunity</h3><label for="ot">Title</label><input id="ot" data-r><div class="em"></div><label for="oc">Category</label><select id="oc">${VC.map(x=>`<option>${x}</option>`).join("")}</select><label for="on">Volunteers needed</label><input id="on" type="number" min="1" data-r><div class="em"></div><label for="ow">When</label><input id="ow" data-r placeholder="e.g. Sat, 12 Dec"><div class="em"></div><label for="ol">Location</label><input id="ol" data-r placeholder="Area or Google Maps link">${MAPB("ol")}<div class="em"></div><label for="od">Description</label><textarea id="od" rows="3" data-r></textarea><div class="em"></div><p><button class="btn" onclick="po()">Post opportunity</button></p></form><br><h2>My opportunities</h2><br>${VO.length?tbl(["Opportunity","Needed","Applicants"],VO.map(o=>[o.t,o.need,VOLS.filter(a=>a.oid===o.id&&a.st==="Pending").length])):'<div class="empty">No opportunities yet.</div>'}<br><h2>Volunteer applications</h2><br>${VOLS.length?tbl(["Application","Details","Area","Status",""],VOLS.map(a=>[a.oid?"Opportunity #"+a.oid:"Open volunteer offer",a.n||a.t,a.l,tg(a.st),a.st==="Pending"?`<button class="btn sm" onclick="ac(${a.id})">Accept</button>`:""])):'<div class="empty">No volunteer applications yet.</div>'}`));
+ R.available=()=>gate("charity",pg("Available donations","Charity",AVAIL.length?tbl(["Photo","Item","Category","Donor","Location",""],AVAIL.map(p=>[thumb(p.img),p.t+(p.d?'<br><span class="mute">'+p.d+'</span>':''),p.c,"Donor #"+p.donor_id,LOCH(p.loc),`<button class="btn sm" onclick="claimPost(${p.id})">Claim</button>`])):'<div class="empty">Nothing available right now.</div>'));
+ R.claims=()=>gate("charity",pg("My claims","Charity",CLAIMS.length?tbl(["Donation","Status",""],CLAIMS.map(c=>[c.t,tg(c.s),c.s==="Claimed"?`<button class="btn sm" onclick="reviewClaim(${c.id},'Accepted')">Accept</button> <button class="btn sm alt" onclick="reviewClaim(${c.id},'Rejected')">Reject</button>`:""])):'<div class="empty">No claims yet.</div>'));
+ R["my-campaigns"]=()=>gate("charity",pg("My campaigns","Charity",MYC.length?tbl(["Campaign","Raised","Goal","Status"],MYC.map(m=>[m.o.t,E(m.o.r),E(m.o.g),tg(m.st)])):'<div class="empty">No campaigns yet.</div>'));
+ R["my-donations"]=()=>gate("donor",pg("My donations","Donor",donorPayments.length?tbl(["Campaign","Amount","Date","Status"],donorPayments.map(d=>[CMPN(d.campaign_id)||"Campaign #"+d.campaign_id,E(Number(d.amount)),apiDate(d.created_at),tg("Recorded")])):'<div class="empty">No recorded donations yet.</div>'));
+ R.received=()=>gate("charity",pg("Donations received","Charity",charityPayments.length?tbl(["Campaign","Amount","Date","Status"],charityPayments.map(d=>[CMPN(d.campaign_id)||"Campaign #"+d.campaign_id,E(Number(d.amount)),apiDate(d.created_at),tg("Recorded")])):'<div class="empty">No recorded donations yet.</div>'));
+ R["admin-users"]=()=>gate("admin",pg("Users","Admin",adminUsers.length?tbl(["Name","Type","Status"],adminUsers.map(u=>[esc(u.name),u.role,tg(u.is_verified?"Verified":"Active")])):'<div class="empty">No users found.</div>'));
+ R["admin-donations"]=()=>gate("admin",pg("Donations","Admin",adminPosts.length?tbl(["Item","Category","Donor","Status"],adminPosts.map(p=>[p.t,p.c,"Donor #"+p.donor_id,tg(p.s)])):'<div class="empty">No donation posts found.</div>'));
+ R["admin-charities"]=()=>gate("admin",pg("Charities","Admin",CH.length?tbl(["Charity","Verification"],CH.map(h=>[h.n,tg(h.verified?"Verified":"Pending")])):'<div class="empty">No charities found.</div>'));
+ R["admin-approvals"]=()=>gate("admin",pg("Approvals","Admin",AP.length?tbl(["Request","Type",""],AP.map((a,i)=>[a[0],a[1],`<button class="btn sm" onclick="apv(${i},true)">Approve</button> <button class="btn sm alt" onclick="apv(${i},false)">Reject</button>`])):'<div class="empty">All caught up.</div>'));
+ R.admin=()=>gate("admin",pg("Platform overview","Admin",`<div class="grid">${[["users","Total users"],["donation_posts","Donation posts"],["campaigns","Campaigns"],["pending_approvals","Pending approvals"]].map(x=>`<div class="card stat"><b>${adminStats[x[0]]||0}</b>${x[1]}</div>`).join("")}</div>`));
+};
+backendPageData();
+const updateIdentity=user=>{
+ apiUser=user;role=user.role;
+ const parts=(user.name||"User").trim().split(/\s+/),initials=parts.slice(0,2).map(x=>x[0]).join("").toUpperCase();
+ WHO[role]=[initials,parts[0]];
+};
+const showApiError=e=>apiError(e);
+const originalPhotoPreview=pv;
+window.lgo=async function(){
+ const email=$("#lem"),password=$("#lpw"),em=email.value.trim();
+ if(!em||!password.value){toast("Enter your email and password");return}
+ try{const user=await api.login(em,password.value);updateIdentity(user);await refreshBackendData();toast("Welcome back");LS=null;go(user.role==="admin"?"admin":"home");}
+ catch(e){showApiError(e)}
+};
+window.sgo=async function(){
+ let ok=true;SF[SR].forEach(f=>{const el=$("#s_"+f[0]),value=el.value.trim(),digits=value.replace(/\D/g,"");let error="";
+  if(f[0]==="pw")error=!el.value?"Enter a password.":el.value.length<8?"Use at least 8 characters.":"";
+  else if(!value)error="Enter your "+f[5]+".";
+  else if(f[0]==="email"&&!/^\S+@\S+\.\S+$/.test(value))error="Enter a valid email address.";
+  else if(f[0]==="nid"&&!/^\d{14}$/.test(value))error="National ID must be 14 digits.";
+  else if(f[0]==="phone"&&(digits.length<8||digits.length>15))error="Enter a valid phone number.";
+  el.classList.toggle("err",!!error);el.closest(".fld").nextElementSibling.textContent=error;if(error)ok=false;
+ });
+ if(!ok){toast("Please fix the highlighted fields");return}
+ const value=id=>{const el=$("#s_"+id);return el?el.value.trim():null};
+ try{const user=await api.register({name:value("name"),email:value("email"),password:$("#s_pw").value,role:SR,national_id:value("nid"),phone:value("phone"),address:value("addr")});
+  updateIdentity(user);await refreshBackendData();SS=null;toast("Account created");go(user.role==="admin"?"admin":"home");
+ }catch(e){showApiError(e)}
+};
+window.pv=function(input){
+ const generation=++photoGeneration,file=input.files&&input.files[0];originalPhotoPreview(input);photoPath=null;
+ if(!file){photoUpload=Promise.resolve();return}
+ photoUpload=api.uploadPhoto(file).then(result=>{if(generation===photoGeneration)photoPath=result.photo_path;}).catch(error=>{if(generation===photoGeneration){photoPath=null;showApiError(error)}});
+};
+window.np2=async function(category,status){
+ const fields=CF[category],form=$("#pf");let valid=status==="Draft"?!!$("#f0").value.trim():v(form);
+ if(status==="Draft"&&!valid){$("#f0").classList.add("err");$("#f0").nextElementSibling.textContent="This field is required."}
+ const selectedPhoto=$("#ph").files.length>0;
+ if(status==="Available"&&!selectedPhoto){$("#phe").textContent="Add a photo so charities can see it.";valid=false}
+ fields.forEach((field,i)=>{if(field[1]==="date"){const el=$("#f"+i);if(el.value&&el.value<td()){el.classList.add("err");el.nextElementSibling.textContent="Expiry date must be today or later.";valid=false}}});
+ if(!valid){toast("Please fix the highlighted fields");return}
+ try{
+  await photoUpload;
+  if(selectedPhoto&&!photoPath){toast("The photo could not be uploaded. Please try again.");return}
+  if(!selectedPhoto){photoPath=null}
+  const detailFields={};fields.forEach((field,i)=>detailFields[field[0]]=$("#f"+i).value);
+  const title=$("#f0").value.trim();
+  await api.post("/donation-posts",{category,title,details:{fields:detailFields,description:$("#dt").value.trim()},photo_path:photoPath,location:$("#pl").value.trim(),status});
+  photoPath=null;await refreshBackendData();toast(status==="Draft"?"Draft saved":"Donation posted");go("my-posts");
+ }catch(e){showApiError(e)}
+};
+window.deletePost=async id=>{try{await api.delete("/donation-posts/"+id);await refreshBackendData();route();toast("Donation post deleted")}catch(e){showApiError(e)}};
+window.acceptPost=async id=>{try{await api.post("/donation-posts/"+id+"/accept-claim",{});await refreshBackendData();route();toast("Claim accepted")}catch(e){showApiError(e)}};
+window.claimPost=async id=>{try{await api.post("/claims",{post_id:id});await refreshBackendData();route();toast("Claim sent to donor")}catch(e){showApiError(e)}};
+window.reviewClaim=async(id,status)=>{try{await api.patch("/claims/"+id,{status});await refreshBackendData();route();toast("Claim "+status.toLowerCase())}catch(e){showApiError(e)}};
+window.dn=async function(){
+ if(!(amt>=10)){toast("Enter at least EGP 10");return}
+ const campaignId=Number((location.hash||"").replace("#cmp-",""));
+ try{await api.post("/campaigns/"+campaignId+"/donations",{campaign_id:campaignId,amount:amt});}
+ catch(e){showApiError(e)}
+};
+window.cc2=async function(){
+ if(!v($("#cf"))){toast("Please fix the highlighted fields");return}
+ try{await api.post("/charity/campaigns",{title:$("#ct").value.trim(),category:$("#cc").value,goal:$("#cg2").value,deadline:$("#cdl").value,description:$("#cd").value.trim()||null});
+  await refreshBackendData();toast("Campaign submitted for approval");go("my-campaigns");
+ }catch(e){showApiError(e)}
+};
+window.po=async function(){
+ if(!v($("#of"))){toast("Please fix the highlighted fields");return}
+ try{await api.post("/charity/opportunities",{title:$("#ot").value.trim(),category:$("#oc").value,needed:Number($("#on").value),when_text:$("#ow").value.trim(),location:$("#ol").value.trim(),description:$("#od").value.trim()});
+  await refreshBackendData();toast("Opportunity posted");route();
+ }catch(e){showApiError(e)}
+};
+window.vs2=async function(id){
+ if(!v($("#vf"))){toast("Please fix the highlighted fields");return}
+ const note=(($("#vod")||$("#vt"))?.value||"").trim();
+ try{await api.post("/volunteer-applications",{opportunity_id:id,date:$("#vd").value||null,hours:$("#vh").value,area:$("#va").value.trim(),note:note||null});
+  await refreshBackendData();toast("Volunteer application sent");go("volunteer");
+ }catch(e){showApiError(e)}
+};
+window.vc2=async function(){
+ if(!v($("#vf"))){toast("Please fix the highlighted fields");return}
+ const start=$("#vd").value,end=$("#ve").value;
+ if(end&&start&&end<start){$("#ve").classList.add("err");$("#ve").nextElementSibling.textContent="End date must be on or after the start date.";return}
+ try{await api.post("/volunteer-applications",{opportunity_id:null,date:start||null,hours:$("#vh").value,area:$("#va").value.trim(),note:"Offer: "+$("#vot").value.trim()+"; "+($("#vod")||$("#vt")).value.trim()});
+  await refreshBackendData();toast("Volunteer offer sent");go("volunteer");
+ }catch(e){showApiError(e)}
+};
+window.cv=async function(index){const application=VOLS[index];if(!application)return;try{await api.delete("/volunteer-applications/"+application.id);await refreshBackendData();route();toast("Volunteer application cancelled")}catch(e){showApiError(e)}};
+window.ac=async function(applicationId){try{await api.patch("/charity/volunteer-applications/"+applicationId,{status:"Accepted"});await refreshBackendData();route();toast("Volunteer application accepted")}catch(e){showApiError(e)}};
+window.pa2=async function(){
+ if(!v($("#af"))){toast("Please fix the highlighted fields");return}
+ try{await api.post("/charity/announcements",{title:$("#at").value.trim(),message:$("#am").value.trim(),event_date:$("#ae").value||null,location:$("#al").value.trim()||null,campaign_id:Number($("#ac").value)||null,needs:$("#an").value.trim()||null});
+  await refreshBackendData();toast("Announcement posted");go("announcements");
+ }catch(e){showApiError(e)}
+};
+window.apv=async function(index,approved){
+ const item=AP[index];if(!item||!item[2])return;
+ try{
+  if(item[2].kind==="campaign")await api.patch("/admin/campaigns/"+item[2].id+"/review",{status:approved?"Active":"Rejected"});
+  else await api.patch("/admin/charities/"+item[2].id+"/verification",{is_verified:approved});
+  await refreshBackendData();route();toast(approved?"Approved":"Rejected");
+ }catch(e){showApiError(e)}
+};
+window.nall=async function(){
+ try{await Promise.all((NOT[role]||[]).filter(n=>!n.rd).map(n=>api.patch("/notifications/"+n.id,{is_read:true})));await refreshBackendData();nup()}
+ catch(e){showApiError(e)}
+};
+window.nopen=async function(id){
+ const notification=(NOT[role]||[]).find(n=>n.id===id);if(!notification)return;
+ try{if(!notification.rd)await api.patch("/notifications/"+id,{is_read:true});await refreshBackendData();NPO=false;nup();if(notification.h)go(notification.h)}
+ catch(e){showApiError(e)}
+};
+window.nlr=()=>toast("Newsletter subscriptions are not stored yet.");
+window.req=name=>toast("Provider requests are not available until provider data is added.");
+window.rqv=()=>toast("Volunteer profiles are not stored yet; apply to a listed opportunity instead.");
+window.cqv=()=>toast("Volunteer profiles are not stored yet.");
+function setCurrentUser(user){if(user){updateIdentity(user)}else{api.logout();apiUser=null;role="public"}}
+async function initializeApplication(){
+ try{
+  const stored=api.currentUser();
+  if(stored){try{setCurrentUser(await api.restore())}catch(error){api.logout();role="public";toast("Your session expired. Please log in again.")}}
+  await refreshBackendData();
+ }catch(error){clearApiData();toast("Could not load data from the API: "+error.message)}
+ route();
+}
+let navigationRequest=0;
+addEventListener("hashchange",()=>{
+ const requestId=++navigationRequest;
+ refreshBackendData().then(()=>{if(requestId===navigationRequest)route()}).catch(error=>{if(requestId===navigationRequest){showApiError(error);route()}});
+});
+initializeApplication();
