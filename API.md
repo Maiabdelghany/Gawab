@@ -16,15 +16,15 @@ The `.env.example` also lists the supported local frontend origins. Add or
 adjust `FRONTEND_ORIGINS` if the frontend is served from a different host or
 port. Do not overwrite database credentials already in `.env`.
 
-Run the app with `uvicorn main:app --reload`. It serves the donor frontend and
-API from the same origin: open `/donor/donor.html`, verify `/health`, and browse
-`/docs`.
+Run the app with `uvicorn main:app --reload`. It serves the frontend and API
+from the same origin. Open `/` for the home page, or visit `/html/donor.html`
+and `/html/charity.html`. Verify `/health` and browse `/docs` for the API.
 
 ## Endpoints
 
 | Method | Path | Access |
 | --- | --- | --- |
-| `GET` | `/` | Public health welcome |
+| `GET` | `/` | Redirects to the frontend home page |
 | `GET` | `/health` | Public; checks MySQL connectivity |
 | `POST` | `/api/auth/register` | Public; donor or charity |
 | `POST` | `/api/auth/login` | Public |

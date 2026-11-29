@@ -351,12 +351,19 @@ def test_custom_volunteer_offer_is_visible_and_reviewable_by_charity(api):
 def test_frontend_is_served_by_the_api_application(api):
     client, _ = api
 
-    page = client.get("/donor/donor.html")
-    client_script = client.get("/donor/donor.js")
-    api_client_script = client.get("/donor/api.js")
+    root = client.get("/", follow_redirects=False)
+    assert root.status_code == 307
+    assert root.headers["location"] == "/html/home.html"
 
-    assert page.status_code == 200
-    assert 'src="api.js"' in page.text
+    for path in ("/html/home.html", "/html/donor.html", "/html/charity.html"):
+        page = client.get(path)
+        assert page.status_code == 200
+        assert 'src="../js/api.js"' in page.text
+        assert 'src="../js/app.js"' in page.text
+
+    client_script = client.get("/js/app.js")
+    api_client_script = client.get("/js/api.js")
+
     assert client_script.status_code == 200
     assert "initializeApplication();" in client_script.text
     assert api_client_script.status_code == 200
