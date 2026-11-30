@@ -1,4 +1,3 @@
-import json
 import shutil
 import socket
 import subprocess
@@ -10,7 +9,7 @@ from pathlib import Path
 
 
 class CurlSmokeTest(unittest.TestCase):
-    def test_curl_gets_root_response(self):
+    def test_curl_follows_root_redirect_to_homepage(self):
         curl = shutil.which("curl.exe") or shutil.which("curl")
         if curl is None:
             self.skipTest("curl executable is not installed")
@@ -59,6 +58,7 @@ class CurlSmokeTest(unittest.TestCase):
                         "--fail",
                         "--silent",
                         "--show-error",
+                        "--location",
                         "--max-time",
                         "5",
                         f"http://127.0.0.1:{port}/",
@@ -70,9 +70,8 @@ class CurlSmokeTest(unittest.TestCase):
                 )
 
                 self.assertEqual(result.returncode, 0, result.stderr)
-                self.assertEqual(
-                    json.loads(result.stdout), {'message': 'Welcome to Gawab API', 'status': 'Running'}
-                )
+                self.assertIn("<title>Gawab", result.stdout)
+                self.assertIn("../js/app.js", result.stdout)
             finally:
                 if server.poll() is None:
                     server.terminate()
