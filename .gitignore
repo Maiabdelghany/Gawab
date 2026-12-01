@@ -16,6 +16,7 @@ ENV/
 .coverage
 .coverage.*
 htmlcov/
+uploads/
 
 # Local environment variables and secrets
 .env

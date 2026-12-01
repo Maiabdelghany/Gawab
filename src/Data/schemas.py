@@ -2,7 +2,7 @@
 from datetime import date as Date
 from datetime import datetime
 from decimal import Decimal
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, EmailStr, Field
 
@@ -36,6 +36,20 @@ class UserResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
 
+class CharityPublicResponse(BaseModel):
+    id: int
+    name: str
+    is_verified: bool
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class AuthResponse(BaseModel):
+    access_token: str
+    token_type: str = "bearer"
+    user: UserResponse
+
+
 
 # Donation Post Schemas
 
@@ -45,6 +59,7 @@ class DonationPostCreate(BaseModel):
     details: dict[str, Any] | None = None
     photo_path: str | None = None
     location: str | None = None
+    status: Literal["Draft", "Available"] = "Available"
 
 
 class DonationPostResponse(BaseModel):
@@ -203,3 +218,23 @@ class NotificationResponse(BaseModel):
     created_at: datetime | None = None
 
     model_config = ConfigDict(from_attributes=True)
+
+
+class CampaignReview(BaseModel):
+    status: Literal["Active", "Rejected"]
+
+
+class ClaimReview(BaseModel):
+    status: Literal["Accepted", "Rejected"]
+
+
+class VolunteerApplicationReview(BaseModel):
+    status: Literal["Accepted", "Rejected"]
+
+
+class CharityVerification(BaseModel):
+    is_verified: bool
+
+
+class NotificationRead(BaseModel):
+    is_read: bool = True
