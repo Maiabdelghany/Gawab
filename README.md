@@ -1,6 +1,6 @@
-# Gawab demo
+# Gawab
 
-Gawab is a FastAPI donation and volunteering demo. FastAPI serves both the
+Gawab is a FastAPI donation and volunteering platform. FastAPI serves the
 frontend and API from one origin; the frontend pages are under `/html`.
 
 ## Requirements
@@ -47,18 +47,43 @@ frontend and API from one origin; the frontend pages are under `/html`.
    <http://127.0.0.1:8000/health>; API documentation is at
    <http://127.0.0.1:8000/docs>.
 
-## Demo flow and limitations
+## Core workflows
 
 - Create donor and charity accounts through the UI. The database starts empty,
-  so there are no preloaded demo accounts or campaigns.
+  so there are no preloaded accounts or campaigns.
 - Public registration does not create admin accounts. Admin users must be
   provisioned through a trusted setup process; they are needed to review
-  charities and campaigns.
-- Campaign payments are disabled until a payment provider is configured.
-- Newsletter subscriptions, saved campaigns, and some profile features are
-  prototype-only and are not persisted by the backend.
+  charities and campaigns. After configuring `.env` and creating the database,
+  run `python -m src.provision_admin` from a trusted machine to create the first
+  admin. The command prompts for credentials without putting the password in
+  shell history and refuses to overwrite an existing account.
+- Charities must be verified before claiming donations, publishing volunteer
+  opportunities, or posting announcements.
+- Donors can post item donations, submit volunteer applications, and manage
+  their own donation posts. Campaign payments are not enabled.
 
 See [API.md](API.md) for endpoint details and current backend limitations.
+
+## Production readiness
+
+The application is not ready for a final public launch until the remaining
+external services and deployment settings are configured:
+
+- Campaign payments return `503`; no money is collected or recorded until a
+  payment provider and its verified webhook flow are implemented.
+- Password reset and newsletter delivery are unavailable until an email
+  provider is selected and configured.
+- Photo uploads use local filesystem storage. Set `UPLOAD_DIR` to persistent
+  storage for a single instance; multi-instance deployments need shared object
+  storage, which is not integrated.
+- Configure production database credentials, `JWT_SECRET` (at least 32
+  characters), `DB_SSL=true`, and `DB_SSL_CA` in the hosting environment.
+- Protect the GitHub `Production` environment with required reviewers and
+  restrict deployment branches to `main`. The Azure workflow is manual,
+  requires an explicit production-deploy confirmation, and runs tests, lint,
+  and JavaScript syntax checks before deployment.
+
+No production deployment was triggered as part of this work.
 
 ## Tests and lint
 

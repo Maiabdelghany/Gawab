@@ -1,3 +1,4 @@
+import os
 import re
 from pathlib import Path
 from typing import Annotated
@@ -62,6 +63,18 @@ CurrentUser = Annotated[User, Depends(get_current_user)]
 DonorUser = Annotated[User, Depends(require_role("donor"))]
 CharityUser = Annotated[User, Depends(require_role("charity"))]
 
+
+def require_verified_charity(user: CharityUser) -> User:
+    if not user.is_verified:
+        raise HTTPException(
+            status_code=403,
+            detail="This action requires a verified charity account",
+        )
+    return user
+
+
+VerifiedCharityUser = Annotated[User, Depends(require_verified_charity)]
+
 _CATEGORIES = [
     "Food",
     "Drinks",
@@ -72,7 +85,10 @@ _CATEGORIES = [
     "Furniture",
     "Other",
 ]
-_UPLOAD_DIR = Path(__file__).resolve().parents[1] / "uploads"
+_DEFAULT_UPLOAD_DIR = Path(__file__).resolve().parents[1] / "uploads"
+_UPLOAD_DIR = Path(
+    os.getenv("UPLOAD_DIR") or _DEFAULT_UPLOAD_DIR
+).expanduser().resolve()
 _MAX_PHOTO_BYTES = 3_000_000
 _PHOTO_FILENAME = re.compile(r"^[0-9a-f]{32}\.(?:jpg|png)$")
 
@@ -183,7 +199,9 @@ def read_uploaded_photo(filename: str) -> FileResponse:
 def list_campaigns(db: DbSession) -> list[Campaign]:
     statement = (
         select(Campaign)
+        .join(User, User.id == Campaign.charity_id)
         .where(Campaign.status == "Active")
+        .where(User.is_verified.is_(True))
         .order_by(Campaign.id)
     )
     return list(db.scalars(statement).all())
@@ -191,8 +209,16 @@ def list_campaigns(db: DbSession) -> list[Campaign]:
 
 @router.get("/campaigns/{campaign_id}", response_model=CampaignResponse)
 def read_campaign(campaign_id: int, db: DbSession) -> Campaign:
-    campaign = db.get(Campaign, campaign_id)
-    if campaign is None or campaign.status != "Active":
+    campaign = db.scalar(
+        select(Campaign)
+        .join(User, User.id == Campaign.charity_id)
+        .where(
+            Campaign.id == campaign_id,
+            Campaign.status == "Active",
+            User.is_verified.is_(True),
+        )
+    )
+    if campaign is None:
         raise HTTPException(status_code=404, detail="Campaign not found")
     return campaign
 
@@ -342,7 +368,9 @@ def accept_post_claim(
 
 
 @router.post("/claims", response_model=ClaimResponse, status_code=201)
-def create_claim(payload: ClaimCreate, db: DbSession, user: CharityUser) -> Claim:
+def create_claim(
+    payload: ClaimCreate, db: DbSession, user: VerifiedCharityUser
+) -> Claim:
     post = db.scalar(
         select(DonationPost)
         .where(DonationPost.id == payload.post_id)
@@ -441,11 +469,38 @@ def list_charity_campaigns(db: DbSession, user: CharityUser) -> list[Campaign]:
 @router.get(
     "/opportunities", response_model=list[VolunteerOpportunityResponse]
 )
-def list_opportunities(db: DbSession) -> list[VolunteerOpportunity]:
-    statement = select(VolunteerOpportunity).order_by(
-        VolunteerOpportunity.id.desc()
+def list_opportunities(db: DbSession) -> list[dict[str, object]]:
+    return _list_opportunities(db, verified_only=True)
+
+
+def _list_opportunities(
+    db: Session, charity_id: int | None = None, verified_only: bool = False
+) -> list[dict[str, object]]:
+    accepted_count = (
+        select(func.count(VolunteerApplication.id))
+        .where(
+            VolunteerApplication.opportunity_id == VolunteerOpportunity.id,
+            VolunteerApplication.status == "Accepted",
+        )
+        .correlate(VolunteerOpportunity)
+        .scalar_subquery()
     )
-    return list(db.scalars(statement).all())
+    statement = (
+        select(VolunteerOpportunity, accepted_count.label("filled"))
+        .join(User, User.id == VolunteerOpportunity.charity_id)
+        .order_by(VolunteerOpportunity.id.desc())
+    )
+    if charity_id is not None:
+        statement = statement.where(VolunteerOpportunity.charity_id == charity_id)
+    if verified_only:
+        statement = statement.where(User.is_verified.is_(True))
+    return [
+        {
+            **VolunteerOpportunityResponse.model_validate(opportunity).model_dump(),
+            "filled": filled,
+        }
+        for opportunity, filled in db.execute(statement).all()
+    ]
 
 
 @router.post(
@@ -454,7 +509,7 @@ def list_opportunities(db: DbSession) -> list[VolunteerOpportunity]:
     status_code=201,
 )
 def create_opportunity(
-    payload: VolunteerOpportunityCreate, db: DbSession, user: CharityUser
+    payload: VolunteerOpportunityCreate, db: DbSession, user: VerifiedCharityUser
 ) -> VolunteerOpportunity:
     opportunity = VolunteerOpportunity(
         charity_id=user.id,
@@ -477,13 +532,8 @@ def create_opportunity(
 )
 def list_charity_opportunities(
     db: DbSession, user: CharityUser
-) -> list[VolunteerOpportunity]:
-    statement = (
-        select(VolunteerOpportunity)
-        .where(VolunteerOpportunity.charity_id == user.id)
-        .order_by(VolunteerOpportunity.id.desc())
-    )
-    return list(db.scalars(statement).all())
+) -> list[dict[str, object]]:
+    return _list_opportunities(db, charity_id=user.id)
 
 
 @router.get(
@@ -518,7 +568,7 @@ def review_volunteer_application(
     application_id: int,
     payload: VolunteerApplicationReview,
     db: DbSession,
-    user: CharityUser,
+    user: VerifiedCharityUser,
 ) -> VolunteerApplication:
     application = db.scalar(
         select(VolunteerApplication)
@@ -588,8 +638,21 @@ def create_volunteer_application(
 ) -> VolunteerApplication:
     if payload.opportunity_id is not None:
         opportunity = db.get(VolunteerOpportunity, payload.opportunity_id)
-        if opportunity is None:
+        charity = db.get(User, opportunity.charity_id) if opportunity else None
+        if opportunity is None or charity is None or not charity.is_verified:
             raise HTTPException(status_code=404, detail="Opportunity not found")
+        existing_application = db.scalar(
+            select(VolunteerApplication.id).where(
+                VolunteerApplication.opportunity_id == opportunity.id,
+                VolunteerApplication.volunteer_id == user.id,
+                VolunteerApplication.status.in_(("Pending", "Accepted")),
+            )
+        )
+        if existing_application is not None:
+            raise HTTPException(
+                status_code=409,
+                detail="You have already applied to this opportunity",
+            )
     application = VolunteerApplication(
         volunteer_id=user.id,
         opportunity_id=payload.opportunity_id,
@@ -635,7 +698,7 @@ def cancel_volunteer_application(
 
 @router.post("/charity/announcements", response_model=AnnouncementResponse, status_code=201)
 def create_announcement(
-    payload: AnnouncementCreate, db: DbSession, user: CharityUser
+    payload: AnnouncementCreate, db: DbSession, user: VerifiedCharityUser
 ) -> Announcement:
     if payload.campaign_id is not None:
         campaign = db.get(Campaign, payload.campaign_id)

@@ -9,7 +9,8 @@ from sqlalchemy.pool import StaticPool
 
 from main import app
 from src.Data.database import Base, get_db
-from src.Data.models import Campaign, MoneyDonation, User
+from src.Data.models import Campaign, MoneyDonation, User, VolunteerOpportunity
+from src.provision_admin import create_admin
 from src.security import create_access_token
 
 
@@ -72,6 +73,14 @@ def upload_photo(client: TestClient, headers: dict[str, str]) -> str:
     return response.json()["photo_path"]
 
 
+def verify_charity(testing_session, charity: dict) -> None:
+    with testing_session() as db:
+        user = db.get(User, charity["user"]["id"])
+        assert user is not None
+        user.is_verified = True
+        db.commit()
+
+
 def test_donor_can_register_create_post_and_cannot_claim_for_charity(api):
     client, _ = api
     donor = register(client, "donor", "donor@example.com")
@@ -114,6 +123,55 @@ def test_donor_can_register_create_post_and_cannot_claim_for_charity(api):
     assert admin_registration.status_code == 422
 
 
+def test_provisioned_admin_can_log_in_and_access_admin_api(api):
+    client, testing_session = api
+    with testing_session() as db:
+        admin = create_admin(
+            db,
+            "Platform Admin",
+            " ADMIN@example.com ",
+            "a-strong-admin-password",
+        )
+        assert admin.role == "admin"
+        assert admin.email == "admin@example.com"
+
+    response = client.post(
+        "/api/auth/login",
+        json={
+            "email": "admin@example.com",
+            "password": "a-strong-admin-password",
+        },
+    )
+    assert response.status_code == 200
+    headers = {"Authorization": f"Bearer {response.json()['access_token']}"}
+    assert client.get("/api/admin/users", headers=headers).status_code == 200
+
+
+def test_admin_provisioning_does_not_promote_existing_accounts(api):
+    _, testing_session = api
+    with testing_session() as db:
+        donor = User(
+            role="donor",
+            name="Existing Donor",
+            email="existing@example.com",
+            password_hash="unchanged",
+        )
+        db.add(donor)
+        db.commit()
+
+        with pytest.raises(ValueError, match="already exists"):
+            create_admin(
+                db,
+                "Existing Donor",
+                "existing@example.com",
+                "a-strong-admin-password",
+            )
+
+        db.refresh(donor)
+        assert donor.role == "donor"
+        assert donor.password_hash == "unchanged"
+
+
 def test_public_campaigns_only_include_active_campaigns(api):
     client, testing_session = api
     with testing_session() as db:
@@ -152,9 +210,47 @@ def test_public_campaigns_only_include_active_campaigns(api):
     assert [campaign["title"] for campaign in response.json()] == ["Active"]
 
 
+def test_public_campaigns_and_opportunities_require_verified_charities(api):
+    client, testing_session = api
+    charity = register(client, "charity", "unverified-owner@example.com")
+    with testing_session() as db:
+        db.add(
+            Campaign(
+                charity_id=charity["user"]["id"],
+                title="Unverified campaign",
+                goal=Decimal("1000.00"),
+                status="Active",
+            )
+        )
+        db.add(
+            VolunteerOpportunity(
+                charity_id=charity["user"]["id"],
+                title="Unverified opportunity",
+                needed=2,
+            )
+        )
+        db.commit()
+        campaign_id = db.scalar(
+            select(Campaign.id).where(Campaign.title == "Unverified campaign")
+        )
+
+    assert client.get("/api/campaigns").json() == []
+    assert client.get(f"/api/campaigns/{campaign_id}").status_code == 404
+    assert client.get("/api/opportunities").json() == []
+
+    verify_charity(testing_session, charity)
+    assert [item["title"] for item in client.get("/api/campaigns").json()] == [
+        "Unverified campaign"
+    ]
+    assert [
+        item["title"] for item in client.get("/api/opportunities").json()
+    ] == ["Unverified opportunity"]
+
+
 def test_charity_campaign_requires_admin_approval_before_public_listing(api):
     client, testing_session = api
     charity = register(client, "charity", "campaign-owner@example.com")
+    verify_charity(testing_session, charity)
     with testing_session() as db:
         admin = User(
             role="admin",
@@ -191,6 +287,7 @@ def test_claim_notifies_donor_and_payment_is_not_falsely_recorded(api):
     client, testing_session = api
     donor = register(client, "donor", "owner@example.com")
     charity = register(client, "charity", "claiming@example.com")
+    verify_charity(testing_session, charity)
     donor_headers = {"Authorization": f"Bearer {donor['access_token']}"}
     charity_headers = {"Authorization": f"Bearer {charity['access_token']}"}
     photo_path = upload_photo(client, donor_headers)
@@ -279,8 +376,9 @@ def test_donation_photo_upload_is_authenticated_and_served(api):
 
 
 def test_charity_cannot_accept_more_volunteers_than_requested(api):
-    client, _ = api
+    client, testing_session = api
     charity = register(client, "charity", "opportunity@example.com")
+    verify_charity(testing_session, charity)
     donor_one = register(client, "donor", "volunteer1@example.com")
     donor_two = register(client, "donor", "volunteer2@example.com")
     charity_headers = {"Authorization": f"Bearer {charity['access_token']}"}
@@ -300,6 +398,11 @@ def test_charity_cannot_accept_more_volunteers_than_requested(api):
         assert response.status_code == 201
         applications.append(response.json())
 
+    duplicate = client.post(
+        "/api/volunteer-applications",
+        headers={"Authorization": f"Bearer {donor_one['access_token']}"},
+        json={"opportunity_id": opportunity["id"]},
+    )
     accepted = client.patch(
         f"/api/charity/volunteer-applications/{applications[0]['id']}",
         headers=charity_headers,
@@ -311,14 +414,19 @@ def test_charity_cannot_accept_more_volunteers_than_requested(api):
         json={"status": "Accepted"},
     )
 
+    assert duplicate.status_code == 409
     assert accepted.status_code == 200
     assert full.status_code == 409
+    opportunities = client.get("/api/opportunities")
+    assert opportunities.status_code == 200
+    assert opportunities.json()[0]["filled"] == 1
 
 
 def test_custom_volunteer_offer_is_visible_and_reviewable_by_charity(api):
-    client, _ = api
+    client, testing_session = api
     donor = register(client, "donor", "offer@example.com")
     charity = register(client, "charity", "offer-reviewer@example.com")
+    verify_charity(testing_session, charity)
     donor_headers = {"Authorization": f"Bearer {donor['access_token']}"}
     charity_headers = {"Authorization": f"Bearer {charity['access_token']}"}
 
@@ -346,6 +454,41 @@ def test_custom_volunteer_offer_is_visible_and_reviewable_by_charity(api):
     )
     assert reviewed.status_code == 200
     assert reviewed.json()["status"] == "Accepted"
+
+
+def test_unverified_charity_cannot_claim_or_publish_opportunities_or_announcements(api):
+    client, _ = api
+    donor = register(client, "donor", "unverified-post-owner@example.com")
+    charity = register(client, "charity", "unverified-charity@example.com")
+    donor_headers = {"Authorization": f"Bearer {donor['access_token']}"}
+    charity_headers = {"Authorization": f"Bearer {charity['access_token']}"}
+    photo_path = upload_photo(client, donor_headers)
+    post = client.post(
+        "/api/donation-posts",
+        headers=donor_headers,
+        json={"category": "Food", "title": "Rice packs", "photo_path": photo_path},
+    ).json()
+
+    claim = client.post(
+        "/api/claims",
+        headers=charity_headers,
+        json={"post_id": post["id"]},
+    )
+    opportunity = client.post(
+        "/api/charity/opportunities",
+        headers=charity_headers,
+        json={"title": "Meal packing", "needed": 2},
+    )
+    announcement = client.post(
+        "/api/charity/announcements",
+        headers=charity_headers,
+        json={"title": "Community update", "message": "An update"},
+    )
+
+    assert claim.status_code == 403
+    assert opportunity.status_code == 403
+    assert announcement.status_code == 403
+    assert client.get("/api/opportunities").json() == []
 
 
 def test_frontend_is_served_by_the_api_application(api):

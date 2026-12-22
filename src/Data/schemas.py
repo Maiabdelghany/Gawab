@@ -153,6 +153,7 @@ class VolunteerOpportunityResponse(BaseModel):
     needed: int | None = None
     when_text: str | None = None
     location: str | None = None
+    filled: int = 0
 
     model_config = ConfigDict(from_attributes=True)
 

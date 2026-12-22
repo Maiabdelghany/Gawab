@@ -28,6 +28,8 @@ DB_SSL_CA = os.getenv("DB_SSL_CA", "")
 
 connect_args = {}
 if DB_SSL:
+    if not DB_SSL_CA:
+        raise RuntimeError("DB_SSL_CA is required when DB_SSL=true")
     connect_args["ssl"] = {"ca": DB_SSL_CA}
 
 engine = create_engine(

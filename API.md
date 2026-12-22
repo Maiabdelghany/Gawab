@@ -19,6 +19,8 @@ port. Do not overwrite database credentials already in `.env`.
 Run the app with `uvicorn main:app --reload`. It serves the frontend and API
 from the same origin. Open `/` for the home page, or visit `/html/donor.html`
 and `/html/charity.html`. Verify `/health` and browse `/docs` for the API.
+For deployment, set `DB_SSL=true` and provide `DB_SSL_CA`; photo uploads can be
+directed to a persistent local path with `UPLOAD_DIR`.
 
 ## Endpoints
 
@@ -30,13 +32,13 @@ and `/html/charity.html`. Verify `/health` and browse `/docs` for the API.
 | `POST` | `/api/auth/login` | Public |
 | `GET` | `/api/auth/me` | Signed-in user |
 | `GET` | `/api/categories` | Public |
-| `GET` | `/api/campaigns` | Public; active campaigns |
-| `GET` | `/api/campaigns/{campaign_id}` | Public; active campaign |
+| `GET` | `/api/campaigns` | Public; active campaigns from verified charities |
+| `GET` | `/api/campaigns/{campaign_id}` | Public; active campaign from a verified charity |
 | `POST` | `/api/campaigns/{campaign_id}/donations` | Donor; returns `503` until a payment provider is configured |
 | `GET` | `/api/charities` | Public; verified charities |
 | `GET` | `/api/charities/{charity_id}` | Public; verified charity |
 | `GET` | `/api/announcements` | Public; verified charities' announcements |
-| `GET` | `/api/opportunities` | Public |
+| `GET` | `/api/opportunities` | Public; verified charities' opportunities with accepted-volunteer counts |
 | `POST` | `/api/uploads/donation-photo` | Donor; JPG/PNG, max 3 MB |
 | `GET` | `/api/uploads/{filename}` | Public uploaded image |
 | `POST` | `/api/donation-posts` | Donor |
@@ -44,21 +46,21 @@ and `/html/charity.html`. Verify `/health` and browse `/docs` for the API.
 | `DELETE` | `/api/donation-posts/{post_id}` | Owner donor; draft/available only |
 | `POST` | `/api/donation-posts/{post_id}/accept-claim` | Owner donor |
 | `GET` | `/api/donation-posts/available` | Charity |
-| `POST` | `/api/claims` | Charity |
+| `POST` | `/api/claims` | Verified charity |
 | `GET` | `/api/claims/mine` | Charity |
 | `PATCH` | `/api/claims/{claim_id}` | Owning charity; accept/reject |
 | `POST` | `/api/charity/campaigns` | Charity |
 | `GET` | `/api/charity/campaigns` | Charity |
 | `GET` | `/api/admin/campaigns` | Admin |
 | `PATCH` | `/api/admin/campaigns/{campaign_id}/review` | Admin; approve/reject |
-| `POST` | `/api/charity/opportunities` | Charity |
+| `POST` | `/api/charity/opportunities` | Verified charity |
 | `GET` | `/api/charity/opportunities` | Charity |
-| `POST` | `/api/volunteer-applications` | Donor |
+| `POST` | `/api/volunteer-applications` | Donor; duplicate active applications are rejected |
 | `GET` | `/api/volunteer-applications/mine` | Donor |
 | `DELETE` | `/api/volunteer-applications/{application_id}` | Owning donor; pending only |
 | `GET` | `/api/charity/volunteer-applications` | Charity |
-| `PATCH` | `/api/charity/volunteer-applications/{application_id}` | Owning charity; accept/reject |
-| `POST` | `/api/charity/announcements` | Charity |
+| `PATCH` | `/api/charity/volunteer-applications/{application_id}` | Verified charity; accept/reject |
+| `POST` | `/api/charity/announcements` | Verified charity |
 | `GET` | `/api/charity/announcements` | Charity |
 | `GET` | `/api/donor/money-donations` | Donor |
 | `GET` | `/api/charity/money-donations` | Charity |
@@ -79,8 +81,8 @@ accounts through a trusted administrative process.
 
 ## Current schema limits
 
-This API intentionally does not add MySQL tables. Saved campaigns, newsletter
-subscriptions, provider listings, volunteer skill/availability profiles, and
-extended charity profiles are not represented in the existing schema, so those
-prototype sections do not yet have persistent endpoints. Campaign payment
-creation is explicitly disabled and does not create a `money_donations` row.
+Saved campaigns are stored only in the donor's current browser. There are no
+email delivery, password-reset, newsletter, or volunteer-provider-directory
+endpoints. Photo uploads are stored on the configured local filesystem path;
+durable shared object storage is not integrated. Campaign payment creation is
+explicitly disabled and does not create a `money_donations` row.
