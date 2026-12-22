@@ -77,11 +77,11 @@ Kareem: Main App
 •	Solution: Rebuilt a test app from scratch until the issue was found
 Mai: Database connection 
 •	Problem: The database didn’t connect, the app didn’t run.
-•	Solution: Checked the .env file to see
+•	Solution: Checked the .env file to see that connection port was incorrect.
 
 New Task Division:
 •	Tasneem: Write SRS document.
 •	Salma: Test Admin page
 •	Menna: Create the UML diagrams
-•	Kareem: Connect admin endpoints
-•	Mai: Finalize ci/cd automation
+•	Kareem: Connect admin endpoints, Finalize ci/cd automation
+•	Mai: Admin Database table 
