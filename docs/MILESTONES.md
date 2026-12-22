@@ -1,6 +1,7 @@
 Gawab – Project Milestones
 Project Overview
 Gawab is a donation platform that connects donors with charities. Donors can publish available items, and charities can browse and claim donations based on their needs.
+
 Project Milestones
 Milestone 1: Project Planning
 •	Define the project idea and objectives.
