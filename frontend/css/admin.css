@@ -1,0 +1,28 @@
+.shell{display:grid;grid-template-columns:230px 1fr;min-height:100vh}
+.side{margin:0;white-space:normal;background:var(--g);color:var(--cream);padding:24px 14px;display:flex;flex-direction:column;gap:4px}
+.side h2{color:var(--cream);font-size:1.6rem;padding:0 10px}
+.side button{border:0;background:none;color:var(--cream);text-align:left;padding:9px 12px;border-radius:9px;cursor:pointer;display:flex;justify-content:space-between;gap:8px}
+.side button:hover,.side button.on{background:var(--g2)}
+.side .end{margin-top:auto}
+.main{padding:28px;min-width:0}
+.main h1{font-size:2.2rem}
+.msg{background:var(--sand);border-radius:9px;padding:10px 14px;margin-bottom:16px;font-size:.9rem}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin-bottom:24px}
+.box{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
+.kpis .box{text-align:left;cursor:pointer}
+.kpis b{display:block;font:2rem "DM Serif Display",serif;color:var(--g)}
+.tools{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:12px}
+.main input,.main select,.login input{padding:9px 12px;border:1px solid var(--line);border-radius:9px;background:var(--card)}
+.scroll{overflow-x:auto;background:var(--card);border:1px solid var(--line);border-radius:12px}
+table{width:100%;border-collapse:collapse;font-size:.9rem}
+th,td{text-align:left;padding:11px 14px;border-bottom:1px solid var(--line);white-space:nowrap;max-width:280px;overflow:hidden;text-overflow:ellipsis}
+.act{border:1px solid var(--g);background:none;border-radius:8px;padding:4px 10px;margin-right:6px;cursor:pointer}
+.act.ok{background:var(--g);color:var(--cream)}
+.act.bad{border-color:var(--rose);color:var(--rose)}
+.act:disabled{opacity:.4;cursor:not-allowed}
+.login{max-width:360px;margin:12vh auto;display:grid;gap:12px}
+dialog{border:1px solid var(--line);border-radius:14px;background:var(--card);color:var(--ink);width:min(480px,92vw)}
+dialog::backdrop{background:#0006}
+dd{margin:0 0 10px;overflow-wrap:anywhere}dt{color:var(--mute);font-size:.8rem}
+@media(max-width:760px){.shell{grid-template-columns:1fr;align-content:start}.side{flex-direction:row;overflow-x:auto;padding:10px;white-space:nowrap}.side h2{display:none}.side .end{margin:0}.main{padding:16px}}
+.side a{padding:6px 12px;border-radius:9px;font-size:.85rem;opacity:.8}.side a:hover{background:var(--g2);opacity:1}
