@@ -85,13 +85,14 @@ CREATE TABLE announcements (
   event_date DATE, location VARCHAR(255),
   campaign_id INT NULL, needs VARCHAR(255),
   created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-  FOREIGN KEY (charity_id) REFERENCES users(id) ON DELETE CASCADE
+  FOREIGN KEY (charity_id) REFERENCES users(id) ON DELETE CASCADE,
+  FOREIGN KEY (campaign_id) REFERENCES campaigns(id) ON DELETE SET NULL
 );
 
 CREATE TABLE notifications (
   id INT AUTO_INCREMENT PRIMARY KEY,
   user_id INT NOT NULL,
-  title VARCHAR(150), message VARCHAR(255), link VARCHAR(50),
+  title VARCHAR(150), message VARCHAR(255), link VARCHAR(255),,
   is_read BOOLEAN DEFAULT FALSE,
   created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
   FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
