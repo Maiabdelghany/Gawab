@@ -23,10 +23,18 @@ DATABASE_URL = URL.create(
     query={"charset": "utf8mb4"},
 )
 
+DB_SSL = os.getenv("DB_SSL", "false").lower() == "true"
+DB_SSL_CA = os.getenv("DB_SSL_CA", "")
+
+connect_args = {}
+if DB_SSL:
+    connect_args["ssl"] = {"ca": DB_SSL_CA}
+
 engine = create_engine(
     DATABASE_URL,
     echo=False,
-    pool_pre_ping=True
+    pool_pre_ping=True,
+    connect_args=connect_args,
 )
 
 SessionLocal = sessionmaker(

@@ -139,7 +139,7 @@ class Announcement(Base):
     message = Column(Text)
     event_date = Column(Date)
     location = Column(String(255))
-    campaign_id = Column(Integer)
+    campaign_id = Column(Integer, ForeignKey("campaigns.id", ondelete="SET NULL"), nullable=True)
     needs = Column(String(255))
     created_at = Column(TIMESTAMP, server_default=text("CURRENT_TIMESTAMP"))
 
@@ -152,6 +152,6 @@ class Notification(Base):
     user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
     title = Column(String(150))
     message = Column(String(255))
-    link = Column(String(50))
+    link = Column(String(255))
     is_read = Column(Boolean, server_default=text("0"))
     created_at = Column(TIMESTAMP, server_default=text("CURRENT_TIMESTAMP"))
