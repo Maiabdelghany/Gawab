@@ -83,5 +83,5 @@ New Task Division:
 •	Tasneem: Write SRS document.
 •	Salma: Test Admin page
 •	Menna: Create the UML diagrams
-•	Kareem: Connect admin endpoints, Finalize ci/cd automation
-•	Mai: Admin Database table 
+•	Kareem: Connect admin endpoints
+•	Mai: Admin Database table , Finalize ci/cd automation 
