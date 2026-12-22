@@ -8,29 +8,25 @@
   const modules = window.AdminModules;
   const SECTIONS = Object.assign({}, ...modules.map((m) => m.sections));
   const PAGES = [["admin", "All sections"], ["admin-users", "Users page"], ["admin-donations", "Donations page"], ["admin-approvals", "Approvals page"]];
-  let data = {}, failed = [], tab = "overview", demo = false, query = "", status = "";
+  let data = {}, failed = [], tab = "overview", query = "", status = "";
 
   const statusOf = (r) => r.status ?? (r.role === "charity" ? (r.is_verified ? "Verified" : "Pending") : r.role);
   const approvals = modules.find((m) => m.pending);
   const pending = () => approvals?.pending(data) ?? [];
-
-  const sample = () => structuredClone(Object.assign({}, ...modules.map((m) => m.sample)));
 
   function login(message = "") {
     root.innerHTML = `<form class="login box"><h2>Admin sign in</h2>
       ${message ? `<p class="msg" role="alert">${esc(message)}</p>` : ""}
       <input name="email" type="email" placeholder="Email" required autocomplete="username">
       <input name="password" type="password" placeholder="Password" required autocomplete="current-password">
-      <button class="btn">Sign in</button>
-      <button type="button" class="act" data-do="demo">View with sample data</button></form>`;
+      <button class="btn">Sign in</button></form>`;
     root.querySelector("form").onsubmit = async (e) => {
       e.preventDefault();
       const f = new FormData(e.target);
       try {
         const user = await api.login(f.get("email"), f.get("password"));
         if (user.role !== "admin") { api.logout(); return login("This account is not an admin."); }
-        demo = false;
-        load();
+        await load();
       } catch (err) { login(err.message); }
     };
   }
@@ -38,26 +34,23 @@
   async function load() {
     root.innerHTML = `<p class="main">Loading…</p>`;
     failed = [];
-    if (demo) data = sample();
-    else {
-      try {
-        if ((await api.restore()).role !== "admin") return login("Sign in with an admin account.");
-      } catch (err) { return login(err.message); }
-      const keys = Object.keys(SECTIONS);
-      const results = await Promise.allSettled(keys.map((k) => api.get(SECTIONS[k][1])));
-      data = {};
-      results.forEach((r, i) => {
-        if (r.status === "fulfilled") data[keys[i]] = r.value;
-        else failed.push(SECTIONS[keys[i]][0]);
-      });
-    }
+    try {
+      if ((await api.restore()).role !== "admin") return login("Sign in with an admin account.");
+    } catch (err) { return login(err.message); }
+    const keys = Object.keys(SECTIONS);
+    const results = await Promise.allSettled(keys.map((k) => api.get(SECTIONS[k][1])));
+    data = {};
+    results.forEach((r, i) => {
+      if (r.status === "fulfilled") data[keys[i]] = r.value;
+      else failed.push(SECTIONS[keys[i]][0]);
+    });
     render();
   }
 
   function actions(key, r) {
     const b = (act, label, cls = "", off = false) =>
       `<button class="act ${cls}" data-do="${act}" data-key="${key}" data-id="${r.id}" ${off ? 'disabled title="Needs a backend endpoint"' : ""}>${label}</button>`;
-    return b("view", "View") + modules.map((m) => m.buttons?.(key, r, b, demo) ?? "").join("");
+    return b("view", "View") + modules.map((m) => m.buttons?.(key, r, b) ?? "").join("");
   }
 
   function table(key, rows) {
@@ -92,10 +85,9 @@
     const options = SECTIONS[tab] ? [...new Set((data[tab] || []).map(statusOf).filter(Boolean))] : [];
     root.innerHTML = `<div class="shell"><nav class="side"><h2>Gawab admin</h2>
       ${nav.map(([k, l]) => `<button class="${k === tab ? "on" : ""}" data-tab="${k}">${l}${k === "approvals" && pending().length ? `<span>${pending().length}</span>` : ""}</button>`).join("")}
-      <span class="end"></span>${PAGES.map(([file, label]) => `<a href="${file}.html${demo ? "#demo" : ""}">${label}</a>`).join("")}
-      <button data-do="refresh">Refresh</button><button data-do="logout">${demo ? "Exit demo" : "Sign out"}</button></nav>
+      <span class="end"></span>${PAGES.map(([file, label]) => `<a href="${file}.html">${label}</a>`).join("")}
+      <button data-do="refresh">Refresh</button><button data-do="logout">Sign out</button></nav>
       <main class="main"><h1>${title}</h1>
-      ${demo ? `<p class="msg">Sample data. Changes are not saved.</p>` : ""}
       ${failed.length ? `<p class="msg" role="alert">Could not load: ${failed.join(", ")}. Try Refresh.</p>` : ""}
       ${SECTIONS[tab] ? `<div class="tools"><input id="q" type="search" placeholder="Search" aria-label="Search" value="${query ? esc(query) : ""}">
         ${options.length ? `<select id="st" aria-label="Status"><option value="">All statuses</option>${options.map((o) => `<option ${o === status ? "selected" : ""}>${esc(o)}</option>`).join("")}</select>` : ""}</div>` : ""}
@@ -117,7 +109,7 @@
     // confirm() keeps a single mis-click from changing real records
     if (!confirm(`${action[0].toUpperCase() + action.slice(1)} “${row.title || row.name}”?`)) return;
     try {
-      for (const m of modules) await m.run?.({ action, key, id, row, data, demo, api });
+      for (const m of modules) await m.run?.({ action, key, id, row, data, api });
       render();
     } catch (err) { alert(err.message); }
   }
@@ -127,12 +119,10 @@
     if (!el) return;
     const { tab: next, do: action, key, id } = el.dataset;
     if (next) { tab = next; query = status = ""; render(); }
-    else if (action === "demo") { demo = true; load(); }
-    else if (action === "logout") { if (!demo) api.logout(); demo = false; tab = "overview"; login(); }
+    else if (action === "logout") { api.logout(); tab = "overview"; login(); }
     else if (action === "refresh") load();
     else if (action) act(action, key, Number(id));
   };
 
-  demo = location.hash === "#demo";
-  demo || api.currentUser()?.role === "admin" ? load() : login();
+  api.currentUser()?.role === "admin" ? load() : login();
 })();
