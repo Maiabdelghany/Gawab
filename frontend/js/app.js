@@ -15,7 +15,7 @@ const SC=[["phone","Phone Number","phone","tel","tel","phone number"],["addr","A
 const SF={donor:[["name","Full Name","user","text","name","full name"],["nid","National ID","id","text","off","national ID"],...SC],charity:[["name","Charity Name","heart","text","organization","charity name"],...SC]};
 let SR="donor",SS=null,SPRE=0;
 const STT={donor:["Donor Sign Up","Create your donor account"],charity:["Charity Sign Up","Create your charity account"]};
-const sfld=f=>`<div class="fld"><svg class="fi" viewBox="0 0 24 24" fill-rule="evenodd" aria-hidden="true">${SI[f[2]]}</svg><input id="s_${f[0]}" type="${f[3]}" placeholder="${f[1]}" aria-label="${f[1]}" autocomplete="${f[4]}" ${f[0]=="nid"?'inputmode="numeric" maxlength="14"':f[0]=="phone"?'inputmode="tel"':''} oninput="this.classList.remove('err');this.closest('.fld').nextElementSibling.textContent=''">${f[0]=="pw"?`<button type="button" class="eye" aria-label="Show password" aria-pressed="false" onclick="ltog(this,'s_pw')"><svg viewBox="0 0 24 24" aria-hidden="true">${EYEOFF}</svg></button>`:""}</div><div class="em"></div>`;
+const sfld=f=>`<div class="fld"><svg class="fi" viewBox="0 0 24 24" fill-rule="evenodd" aria-hidden="true">${SI[f[2]]}</svg><input id="s_${f[0]}" type="${f[3]}" placeholder="${f[1]}" aria-label="${f[1]}" autocomplete="${f[4]}" ${f[0]=="nid"?'inputmode="numeric" maxlength="14"':f[0]=="phone"?'inputmode="numeric"':''} oninput="this.classList.remove('err');this.closest('.fld').nextElementSibling.textContent=''">${f[0]=="pw"?`<button type="button" class="eye" aria-label="Show password" aria-pressed="false" onclick="ltog(this,'s_pw')"><svg viewBox="0 0 24 24" aria-hidden="true">${EYEOFF}</svg></button>`:""}</div><div class="em"></div>`;
 function sstep(r){SR=r;SS=r;route();const e=$("#s_name");if(e)e.focus()}
 function sgo(){let ok=true;SF[SR].forEach(f=>{const el=$("#s_"+f[0]),v=el.value.trim(),d=v.replace(/\D/g,"");let m="";if(f[0]=="pw")m=!el.value?"Enter a password.":el.value.length<8?"Use at least 8 characters.":"";else if(!v)m="Enter your "+f[5]+".";else if(f[0]=="email"&&!/^\S+@\S+\.\S+$/.test(v))m="Enter a valid email address.";else if(f[0]=="nid"&&!/^\d{14}$/.test(v))m="National ID must be 14 digits.";else if(f[0]=="phone"&&(d.length<8||d.length>15||/[^\d\s+()-]/.test(v)))m="Enter a valid phone number.";else if(f[0]=="name"&&v.length<2)m="Enter at least 2 characters.";el.classList.toggle("err",!!m);el.closest(".fld").nextElementSibling.textContent=m;if(m)ok=false});if(!ok){toast("Please fix the highlighted fields");return}const nm=$("#s_name").value.trim().replace(/\s+/g," "),w=nm.split(" ");WHO[SR]=[(w.length>1?w[0][0]+w[1][0]:nm.slice(0,2)).toUpperCase(),SR=="donor"?w[0]:nm.length>18?nm.slice(0,16)+"…":nm];toast("Account created. Welcome to Gawab");SS=null;setRole(SR)}
 const KR=a=>a.length?a.map(c=>`<a class="lr" href="#" onclick="gv('${c[0]}');return false"><i>${c[1]}</i><div><b>${c[0]}</b><br><span class="mute">${c[2]} active requests</span></div><span>→</span></a>`).join(""):'<div class="empty">No categories match.</div>';
@@ -274,7 +274,7 @@ window.sgo=async function(){
   else if(!value)error="Enter your "+f[5]+".";
   else if(f[0]==="email"&&!/^\S+@\S+\.\S+$/.test(value))error="Enter a valid email address.";
   else if(f[0]==="nid"&&!/^\d{14}$/.test(value))error="National ID must be 14 digits.";
-  else if(f[0]==="phone"&&(digits.length<8||digits.length>15))error="Enter a valid phone number.";
+  else if(f[0]==="phone"&&!/^\d{11}$/.test(value))error="Phone number must be 11 digits.";
   el.classList.toggle("err",!!error);el.closest(".fld").nextElementSibling.textContent=error;if(error)ok=false;
  });
  if(!ok){toast("Please fix the highlighted fields");return}
@@ -386,3 +386,9 @@ addEventListener("hashchange",()=>{
  refreshBackendData().then(()=>{if(requestId===navigationRequest)route()}).catch(error=>{if(requestId===navigationRequest){showApiError(error);route()}});
 });
 initializeApplication();
+
+document.addEventListener('input', (e) => {
+  if (e.target.id === 's_phone') {
+    e.target.value = e.target.value.replace(/\D/g, '').slice(0, 11);
+  }
+});
