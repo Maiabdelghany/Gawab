@@ -111,6 +111,7 @@ def test_donor_can_register_create_post_and_cannot_claim_for_charity(api):
     )
     assert login_response.status_code == 200
     assert login_response.json()["user"]["id"] == donor["user"]["id"]
+    assert login_response.json()["user"]["role"] == "donor"
     admin_registration = client.post(
         "/api/auth/register",
         json={

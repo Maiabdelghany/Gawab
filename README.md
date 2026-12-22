@@ -51,6 +51,8 @@ frontend and API from one origin; the frontend pages are under `/html`.
 
 - Create donor and charity accounts through the UI. The database starts empty,
   so there are no preloaded accounts or campaigns.
+- Sign in with email and password; the account role returned by the API
+  determines whether the donor, charity, or admin workspace opens.
 - Public registration does not create admin accounts. Admin users must be
   provisioned through a trusted setup process; they are needed to review
   charities and campaigns. After configuring `.env` and creating the database,
