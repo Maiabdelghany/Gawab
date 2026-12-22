@@ -148,6 +148,34 @@ def test_provisioned_admin_can_log_in_and_access_admin_api(api):
     assert client.get("/api/admin/users", headers=headers).status_code == 200
 
 
+def test_login_returns_database_role_for_all_account_types(api):
+    client, testing_session = api
+    donor = register(client, "donor", "login-donor@example.com")
+    charity = register(client, "charity", "login-charity@example.com")
+    with testing_session() as db:
+        create_admin(
+            db,
+            "Platform Admin",
+            "login-admin@example.com",
+            "a-strong-admin-password",
+        )
+
+    accounts = [
+        ("donor", "login-donor@example.com", "secure-password-123"),
+        ("charity", "login-charity@example.com", "secure-password-123"),
+        ("admin", "login-admin@example.com", "a-strong-admin-password"),
+    ]
+    assert donor["user"]["role"] == "donor"
+    assert charity["user"]["role"] == "charity"
+    for role, email, password in accounts:
+        response = client.post(
+            "/api/auth/login",
+            json={"email": email, "password": password},
+        )
+        assert response.status_code == 200
+        assert response.json()["user"]["role"] == role
+
+
 def test_admin_provisioning_does_not_promote_existing_accounts(api):
     _, testing_session = api
     with testing_session() as db:
