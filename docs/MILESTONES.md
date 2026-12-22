@@ -45,10 +45,10 @@ Milestone 6: Final Delivery
 Milestone Tracking
 Milestone	Status	Completion Date
 M1 – Project Planning	Completed 	[13/11/2026]
-M2 – UI/UX Design	Completed 	[25/11/2026]
+M2 – UI/UX Design	Completed 	 [25/11/2026]
 M3 – Development	Completed 	[10/12/2026]
 M4 – Integration	Completed	[14/12/2026]
-M5 – Testing	Completed	[17/12/2026]
+M5 – Testing	Completed   	[17/12/2026]
 M6 – Final Delivery	Completed     	[18/12/2026]
 
 Functional Requirements
